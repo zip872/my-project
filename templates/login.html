@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Вход в систему — Гостиница{% endblock %}
+{% block content %}
+<div style="max-width: 440px; margin: 60px auto;">
+    <div class="card">
+        <h2>Вход в систему гостиницы</h2>
+        <p style="color: var(--muted); font-size: 14px;">Введите логин и пароль сотрудника для начала работы.</p>
+        <form method="post">
+            <div style="margin-bottom: 12px;">
+                <label for="username">Логин</label>
+                <input id="username" name="username" type="text" required autofocus placeholder="Например: admin">
+            </div>
+            <div style="margin-bottom: 16px;">
+                <label for="password">Пароль</label>
+                <input id="password" name="password" type="password" required placeholder="Введите пароль">
+            </div>
+            <button type="submit" style="width: 100%;">Войти в систему</button>
+        </form>
+        <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12px; color: var(--muted);">
+            <strong>Тестовые учётные записи (после запуска seed.py):</strong><br>
+            Администратор: <code>admin</code> / <code>admin123</code><br>
+            Управляющий: <code>manager</code> / <code>manager123</code><br>
+            Администратор стойки: <code>reception1</code> / <code>recep123</code>
+        </div>
+    </div>
+</div>
+{% endblock %}

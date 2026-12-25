@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}Административная панель и аудит{% endblock %}
+{% block content %}
+<div class="kpi-grid">
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Всего сотрудников</div>
+        <div class="kpi-value">{{ user_stats.total }}</div>
+    </div>
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Активных учётных записей</div>
+        <div class="kpi-value" style="color: var(--success);">{{ user_stats.active }}</div>
+    </div>
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Заблокировано</div>
+        <div class="kpi-value" style="color: var(--danger);">{{ user_stats.blocked }}</div>
+    </div>
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Админы / Управляющие / Стойка</div>
+        <div class="kpi-value" style="font-size: 18px;">{{ user_stats.admins }} / {{ user_stats.managers }} / {{ user_stats.receptionists }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>Добавить нового сотрудника</h3>
+    <form method="post" class="form-grid">
+        <div>
+            <label for="username">Логин (уникальный)</label>
+            <input id="username" name="username" type="text" minlength="3" required placeholder="reception3">
+        </div>
+        <div>
+            <label for="password">Пароль</label>
+            <input id="password" name="password" type="password" minlength="4" required placeholder="Минимум 4 символа">
+        </div>
+        <div>
+            <label for="full_name">ФИО сотрудника</label>
+            <input id="full_name" name="full_name" type="text" required placeholder="Иванова Мария Петровна">
+        </div>
+        <div>
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" placeholder="staff@hotel.ru">
+        </div>
+        <div>
+            <label for="role">Роль в системе</label>
+            <select id="role" name="role" required>
+                <option value="receptionist">Администратор стойки (receptionist)</option>
+                <option value="manager">Управляющий (manager)</option>
+                <option value="admin">Системный администратор (admin)</option>
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn-success">Создать пользователя</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="toolbar">
+        <h2 style="margin: 0;">Управление сотрудниками</h2>
+        <span style="color: var(--muted); font-size: 14px;">Найдено сотрудников: <strong>{{ users|length }}</strong></span>
+    </div>
+    <form method="get" class="form-grid" style="margin-bottom: 12px; max-width: 650px;">
+        <div>
+            <label for="user_q">Поиск сотрудника (логин, ФИО, email)</label>
+            <input id="user_q" name="user_q" type="text" value="{{ user_q }}" placeholder="Поиск...">
+        </div>
+        <div>
+            <label for="role_filter">Фильтр по роли</label>
+            <select id="role_filter" name="role_filter">
+                <option value="">Все роли</option>
+                <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>Системный администратор</option>
+                <option value="manager" {% if role_filter == 'manager' %}selected{% endif %}>Управляющий</option>
+                <option value="receptionist" {% if role_filter == 'receptionist' %}selected{% endif %}>Администратор стойки</option>
+            </select>
+        </div>
+        <div style="display: flex; gap: 6px;">
+            <button type="submit">Найти</button>
+            <a href="{{ url_for('admin_panel') }}" class="btn btn-secondary">Сброс</a>
+        </div>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Логин / ФИО</th>
+                <th>Роль</th>
+                <th>Активность (броней / посл. вход)</th>
+                <th>Статус</th>
+                <th>Блокировка</th>
+                <th>Журнал</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>{{ u.id }}</td>
+                <td>
+                    <strong>{{ u.username }}</strong> — {{ u.full_name }}<br>
+                    <small style="color: var(--muted);">{{ u.email or 'Email не указан' }}</small>
+                </td>
+                <td>
+                    <form method="post" action="{{ url_for('admin_change_role', user_id=u.id) }}" style="display: flex; gap: 4px;">
+                        <select name="role" style="width: 170px;">
+                            <option value="receptionist" {% if u.role == 'receptionist' %}selected{% endif %}>Адм. стойки</option>
+                            <option value="manager" {% if u.role == 'manager' %}selected{% endif %}>Управляющий</option>
+                            <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Системный админ</option>
+                        </select>
+                        <button type="submit" class="btn-secondary btn-sm">ОК</button>
+                    </form>
+                </td>
+                <td>
+                    Броней: <strong>{{ u.bookings_count }}</strong><br>
+                    <small style="color: var(--muted);">{{ u.last_activity.strftime('%d.%m.%Y %H:%M') if u.last_activity else 'Нет активности' }}</small>
+                </td>
+                <td>
+                    {% if u.is_blocked %}
+                        <span class="pill pill-cancelled">Заблокирован</span>
+                    {% else %}
+                        <span class="pill pill-checked_in">Активен</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <form method="post" action="{{ url_for('admin_toggle_block', user_id=u.id) }}"
+                          onsubmit="return confirm('Подтвердить изменение статуса блокировки пользователя {{ u.username }}?');">
+                        {% if u.is_blocked %}
+                            <input type="hidden" name="block" value="0">
+                            <button type="submit" class="btn-success btn-sm">Разблокировать</button>
+                        {% else %}
+                            <input type="hidden" name="block" value="1">
+                            <button type="submit" class="btn-danger btn-sm">Заблокировать</button>
+                        {% endif %}
+                    </form>
+                </td>
+                <td>
+                    <a href="{{ url_for('admin_panel', log_user_id=u.id) }}#audit" class="btn btn-sm btn-secondary">Действия</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card" id="audit">
+    <div class="toolbar">
+        <h2 style="margin: 0;">Журнал действий сотрудников (Audit Log)</h2>
+        <span style="color: var(--muted); font-size: 14px;">Показано записей: <strong>{{ logs|length }}</strong></span>
+    </div>
+
+    <form method="get" action="{{ url_for('admin_panel') }}#audit" class="form-grid" style="margin: 12px 0;">
+        <div>
+            <label for="log_q">Поиск по описанию или логину</label>
+            <input id="log_q" name="log_q" type="text" value="{{ log_q }}" placeholder="Номер, операция...">
+        </div>
+        <div>
+            <label for="log_user_id">Сотрудник</label>
+            <select id="log_user_id" name="log_user_id">
+                <option value="">Все сотрудники</option>
+                {% for u in users %}
+                    <option value="{{ u.id }}" {% if log_user_id == u.id %}selected{% endif %}>{{ u.username }} ({{ u.full_name }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="log_entity">Объект</label>
+            <select id="log_entity" name="log_entity">
+                <option value="">Все объекты</option>
+                <option value="booking" {% if log_entity == 'booking' %}selected{% endif %}>Бронирование (booking)</option>
+                <option value="room" {% if log_entity == 'room' %}selected{% endif %}>Номер (room)</option>
+                <option value="client" {% if log_entity == 'client' %}selected{% endif %}>Клиент (client)</option>
+                <option value="user" {% if log_entity == 'user' %}selected{% endif %}>Сотрудник (user)</option>
+            </select>
+        </div>
+        <div>
+            <label for="log_status">Результат</label>
+            <select id="log_status" name="log_status">
+                <option value="">Все результаты</option>
+                <option value="SUCCESS" {% if log_status == 'SUCCESS' %}selected{% endif %}>Успешно (SUCCESS)</option>
+                <option value="ERROR" {% if log_status == 'ERROR' %}selected{% endif %}>Ошибка / отказ (ERROR)</option>
+            </select>
+        </div>
+        <div style="display: flex; gap: 6px;">
+            <button type="submit">Фильтр</button>
+            <a href="{{ url_for('admin_panel') }}#audit" class="btn btn-secondary">Сброс</a>
+        </div>
+    </form>
+
+    {% if logs %}
+    <table>
+        <thead>
+            <tr>
+                <th>Дата и время</th>
+                <th>Пользователь</th>
+                <th>Операция</th>
+                <th>Объект / ID</th>
+                <th>Результат</th>
+                <th>Было / Стало</th>
+                <th>Подробности</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for l in logs %}
+            <tr>
+                <td style="white-space: nowrap;">{{ l.created_at.strftime('%d.%m.%Y %H:%M:%S') }}</td>
+                <td>{{ l.username or 'Система' }}</td>
+                <td><code>{{ l.action }}</code></td>
+                <td>{{ l.entity_type }} {% if l.entity_id %}#{{ l.entity_id }}{% endif %}</td>
+                <td>
+                    {% if l.status == 'SUCCESS' %}
+                        <span class="pill pill-checked_in">SUCCESS</span>
+                    {% else %}
+                        <span class="pill pill-cancelled">ERROR</span>
+                    {% endif %}
+                </td>
+                <td style="font-size: 12px; max-width: 240px; word-break: break-word;">
+                    {% if l.old_values %}<div><strong>Было:</strong> <code>{{ l.old_values }}</code></div>{% endif %}
+                    {% if l.new_values %}<div><strong>Стало:</strong> <code>{{ l.new_values }}</code></div>{% endif %}
+                    {% if not l.old_values and not l.new_values %}—{% endif %}
+                </td>
+                <td>{{ l.details or '—' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">Записи в журнале аудита по выбранным фильтрам отсутствуют.</div>
+    {% endif %}
+</div>
+{% endblock %}

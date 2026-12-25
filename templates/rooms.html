@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Номерной фонд и архив{% endblock %}
+{% block content %}
+{% if session.get("role") in ("manager", "admin") %}
+<div class="card">
+    <h3>Добавить новый номер в фонд</h3>
+    <form method="post" class="form-grid">
+        <div>
+            <label for="room_number">Номер комнаты</label>
+            <input id="room_number" name="room_number" type="text" required placeholder="Например: 205">
+        </div>
+        <div>
+            <label for="category">Категория</label>
+            <input id="category" name="category" type="text" required placeholder="Стандарт / Комфорт / Люкс">
+        </div>
+        <div>
+            <label for="capacity">Вместимость (чел.)</label>
+            <input id="capacity" name="capacity" type="number" min="1" max="12" value="2" required>
+        </div>
+        <div>
+            <label for="price_per_night">Цена за ночь (₽)</label>
+            <input id="price_per_night" name="price_per_night" type="number" step="0.01" min="0" required placeholder="4500.00">
+        </div>
+        <div>
+            <button type="submit" class="btn-success">Добавить номер</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="toolbar">
+        <h2 style="margin: 0;">Номерной фонд</h2>
+        <div style="display: flex; gap: 6px;">
+            <a href="{{ url_for('rooms_list', state='active') }}" class="btn btn-sm {% if state != 'active' %}btn-secondary{% endif %}">Активные</a>
+            <a href="{{ url_for('rooms_list', state='archived') }}" class="btn btn-sm {% if state != 'archived' %}btn-secondary{% endif %}">Архив номеров</a>
+            <a href="{{ url_for('rooms_list', state='all') }}" class="btn btn-sm {% if state != 'all' %}btn-secondary{% endif %}">Все номера</a>
+        </div>
+    </div>
+
+    <form method="get" class="form-grid" style="margin-top: 12px;">
+        <input type="hidden" name="state" value="{{ state }}">
+        <div>
+            <label for="q">Поиск (номер или категория)</label>
+            <input id="q" name="q" type="text" value="{{ q }}" placeholder="Например: 101 или Люкс">
+        </div>
+        <div>
+            <label for="filter_cat">Категория</label>
+            <select id="filter_cat" name="category">
+                <option value="">Все категории</option>
+                {% for cat in categories %}
+                    <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="min_capacity">Мин. вместимость</label>
+            <input id="min_capacity" name="min_capacity" type="number" min="1" value="{{ min_capacity }}" placeholder="Любая">
+        </div>
+        <div>
+            <label for="max_price">Макс. цена (₽)</label>
+            <input id="max_price" name="max_price" type="number" step="100" min="0" value="{{ max_price }}" placeholder="Любая">
+        </div>
+        <div>
+            <label for="sort_by">Сортировка</label>
+            <select id="sort_by" name="sort_by">
+                <option value="room_number" {% if sort_by == 'room_number' %}selected{% endif %}>Номер комнаты</option>
+                <option value="category" {% if sort_by == 'category' %}selected{% endif %}>Категория</option>
+                <option value="capacity" {% if sort_by == 'capacity' %}selected{% endif %}>Вместимость</option>
+                <option value="price_per_night" {% if sort_by == 'price_per_night' %}selected{% endif %}>Цена за ночь</option>
+                <option value="archived_at" {% if sort_by == 'archived_at' %}selected{% endif %}>Дата архивации</option>
+            </select>
+        </div>
+        <div>
+            <label for="sort_dir">Порядок</label>
+            <select id="sort_dir" name="sort_dir">
+                <option value="asc" {% if sort_dir == 'asc' %}selected{% endif %}>По возрастанию</option>
+                <option value="desc" {% if sort_dir == 'desc' %}selected{% endif %}>По убыванию</option>
+            </select>
+        </div>
+        <div style="display: flex; gap: 6px;">
+            <button type="submit">Фильтр</button>
+            <a href="{{ url_for('rooms_list', state=state) }}" class="btn btn-secondary">Сброс</a>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="toolbar">
+        <h3 style="margin: 0;">
+            {% if state == 'archived' %}Архивные номера
+            {% elif state == 'all' %}Весь номерной фонд (активные и архивные)
+            {% else %}Активные номера фонда{% endif %}
+        </h3>
+        <span style="color: var(--muted); font-size: 14px;">Найдено записей: <strong>{{ rooms|length }}</strong></span>
+    </div>
+
+    {% if rooms %}
+    <table>
+        <thead>
+            <tr>
+                <th>Номер</th>
+                <th>Категория</th>
+                <th>Вместимость</th>
+                <th>Цена / ночь</th>
+                <th>Состояние</th>
+                <th>Брони (акт. / всего)</th>
+                {% if session.get("role") in ("manager", "admin") %}
+                    <th>Редактирование</th>
+                    <th>Архив / Восстановление</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rooms %}
+            <tr>
+                <td><strong>№ {{ r.room_number }}</strong></td>
+                <td>{{ r.category }}</td>
+                <td>{{ r.capacity }} чел.</td>
+                <td>{{ r.price_per_night }} ₽</td>
+                <td>
+                    {% if r.is_active and not r.archived_at %}
+                        <span class="pill pill-checked_in">Активен</span>
+                    {% else %}
+                        <span class="pill pill-archived">В архиве</span><br>
+                        <small style="color: var(--muted);">с {{ r.archived_at.strftime('%d.%m.%Y %H:%M') if r.archived_at else '—' }}</small>
+                    {% endif %}
+                </td>
+                <td>{{ r.active_bookings_count }} / {{ r.total_bookings_count }}</td>
+                {% if session.get("role") in ("manager", "admin") %}
+                <td>
+                    <form method="post" action="{{ url_for('room_edit', room_id=r.id, state=state) }}" style="display: flex; gap: 4px; flex-wrap: wrap;">
+                        <input name="room_number" type="text" value="{{ r.room_number }}" required style="width: 65px;">
+                        <input name="category" type="text" value="{{ r.category }}" required style="width: 105px;">
+                        <input name="capacity" type="number" min="1" value="{{ r.capacity }}" required style="width: 55px;">
+                        <input name="price_per_night" type="number" step="0.01" min="0" value="{{ r.price_per_night }}" required style="width: 85px;">
+                        <button type="submit" class="btn-secondary btn-sm">Сохранить</button>
+                    </form>
+                </td>
+                <td>
+                    {% if r.is_active and not r.archived_at %}
+                        <form method="post" action="{{ url_for('room_archive', room_id=r.id, state=state) }}"
+                              onsubmit="return confirm('Переместить номер {{ r.room_number }} в архив? Архивный номер станет недоступен для новых бронирований.');">
+                            <button type="submit" class="btn-warning btn-sm">В архив</button>
+                        </form>
+                    {% else %}
+                        <form method="post" action="{{ url_for('room_restore', room_id=r.id, state=state) }}"
+                              onsubmit="return confirm('Восстановить номер {{ r.room_number }} из архива в рабочий фонд?');">
+                            <button type="submit" class="btn-success btn-sm">Восстановить</button>
+                        </form>
+                    {% endif %}
+                </td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        В выбранном разделе номера отсутствуют.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

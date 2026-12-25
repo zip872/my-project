@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}База клиентов{% endblock %}
+{% block content %}
+<div class="card">
+    <h3>Регистрация нового клиента</h3>
+    <form method="post" class="form-grid">
+        <div>
+            <label for="full_name">ФИО клиента</label>
+            <input id="full_name" name="full_name" type="text" required placeholder="Иванов Иван Иванович">
+        </div>
+        <div>
+            <label for="phone">Телефон</label>
+            <input id="phone" name="phone" type="text" required placeholder="+79120000000">
+        </div>
+        <div>
+            <label for="email">Email (необязательно)</label>
+            <input id="email" name="email" type="email" placeholder="client@example.ru">
+        </div>
+        <div>
+            <label for="doc_number">Серия и номер документа</label>
+            <input id="doc_number" name="doc_number" type="text" placeholder="3315 123456">
+        </div>
+        <div>
+            <button type="submit" class="btn-success">Зарегистрировать</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Поиск и фильтрация клиентов</h3>
+    <form method="get" class="form-grid">
+        <div>
+            <label for="q">Поиск (ФИО, телефон, email, документ)</label>
+            <input id="q" name="q" type="text" value="{{ q }}" placeholder="Введите запрос...">
+        </div>
+        <div>
+            <label for="active_filter">Активные брони</label>
+            <select id="active_filter" name="active_filter">
+                <option value="">Все клиенты</option>
+                <option value="yes" {% if active_filter == 'yes' %}selected{% endif %}>Есть активные брони</option>
+                <option value="no" {% if active_filter == 'no' %}selected{% endif %}>Без активных броней</option>
+            </select>
+        </div>
+        <div>
+            <label for="sort_by">Сортировка</label>
+            <select id="sort_by" name="sort_by">
+                <option value="full_name" {% if sort_by == 'full_name' %}selected{% endif %}>ФИО</option>
+                <option value="phone" {% if sort_by == 'phone' %}selected{% endif %}>Телефон</option>
+                <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>Дата регистрации</option>
+            </select>
+        </div>
+        <div>
+            <label for="sort_dir">Порядок</label>
+            <select id="sort_dir" name="sort_dir">
+                <option value="asc" {% if sort_dir == 'asc' %}selected{% endif %}>По возрастанию</option>
+                <option value="desc" {% if sort_dir == 'desc' %}selected{% endif %}>По убыванию</option>
+            </select>
+        </div>
+        <div style="display: flex; gap: 6px;">
+            <button type="submit">Найти</button>
+            <a href="{{ url_for('clients_list') }}" class="btn btn-secondary">Сброс</a>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="toolbar">
+        <h3 style="margin: 0;">Список клиентов</h3>
+        <span style="color: var(--muted); font-size: 14px;">Найдено записей: <strong>{{ clients|length }}</strong></span>
+    </div>
+
+    {% if clients %}
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>ФИО</th>
+                <th>Телефон</th>
+                <th>Email</th>
+                <th>Документ (маска)</th>
+                <th>Брони (акт. / всего)</th>
+                <th>Редактирование</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in clients %}
+            <tr>
+                <td>{{ c.id }}</td>
+                <td><strong>{{ c.full_name }}</strong></td>
+                <td>{{ c.phone }}</td>
+                <td>{{ c.email or '—' }}</td>
+                <td>{{ c.doc_number | mask_doc }}</td>
+                <td>{{ c.active_bookings }} / {{ c.total_bookings }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('client_edit', client_id=c.id) }}" style="display: flex; gap: 4px; flex-wrap: wrap;">
+                        <input name="full_name" type="text" value="{{ c.full_name }}" required style="width: 160px;">
+                        <input name="phone" type="text" value="{{ c.phone }}" required style="width: 120px;">
+                        <input name="email" type="email" value="{{ c.email or '' }}" placeholder="Email" style="width: 130px;">
+                        <input name="doc_number" type="text" value="{{ c.doc_number or '' }}" placeholder="Документ" style="width: 100px;">
+                        <button type="submit" class="btn-secondary btn-sm">Обновить</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        Клиенты по заданным условиям не найдены.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

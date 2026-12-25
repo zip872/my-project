@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Уведомления системы{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="toolbar">
+        <div>
+            <h2 style="margin-bottom: 4px;">Внутренние уведомления</h2>
+            <span style="font-size: 13px; color: var(--muted);">Непрочитанных уведомлений: <strong>{{ unread_notifications_count }}</strong></span>
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <a href="{{ url_for('notifications_list') }}" class="btn btn-sm {% if unread_only %}btn-secondary{% endif %}">Все уведомления</a>
+            <a href="{{ url_for('notifications_list', unread='1') }}" class="btn btn-sm {% if not unread_only %}btn-secondary{% endif %}">Только непрочитанные</a>
+            {% if unread_notifications_count > 0 %}
+                <form method="post" action="{{ url_for('notifications_read_all') }}">
+                    <button type="submit" class="btn-success btn-sm">Отметить все как прочитанные</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if notifications %}
+    <table>
+        <thead>
+            <tr>
+                <th>Дата и время</th>
+                <th>Событие</th>
+                <th>Заголовок</th>
+                <th>Сообщение</th>
+                <th>Статус</th>
+                <th>Действие</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for n in notifications %}
+            <tr style="{% if not n.is_read %}background: #eff6ff;{% endif %}">
+                <td style="white-space: nowrap;">{{ n.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                <td><code>{{ n.event_type }}</code></td>
+                <td><strong>{{ n.title }}</strong></td>
+                <td>{{ n.message }}</td>
+                <td>
+                    {% if n.is_read %}
+                        <span class="pill pill-completed">Прочитано</span>
+                    {% else %}
+                        <span class="pill pill-booked">Не прочитано</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if not n.is_read %}
+                        <form method="post" action="{{ url_for('notification_read', notif_id=n.id) }}">
+                            <button type="submit" class="btn-sm">Прочитано</button>
+                        </form>
+                    {% else %}
+                        <span style="color: var(--muted); font-size: 12px;">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        Уведомления отсутствуют.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
