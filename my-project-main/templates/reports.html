@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Аналитика и статистика гостиницы{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="toolbar">
+        <h2 style="margin: 0;">Статистика и финансовая аналитика</h2>
+        <a href="{{ url_for('export_analytics_csv', date_from=date_from, date_to=date_to) }}" class="btn btn-secondary">Экспорт отчёта в CSV</a>
+    </div>
+    <form method="get" class="form-grid" style="margin-top: 12px; max-width: 600px;">
+        <div>
+            <label for="date_from">Начало периода</label>
+            <input id="date_from" name="date_from" type="date" value="{{ date_from }}" required>
+        </div>
+        <div>
+            <label for="date_to">Окончание периода</label>
+            <input id="date_to" name="date_to" type="date" value="{{ date_to }}" required>
+        </div>
+        <div>
+            <button type="submit">Сформировать</button>
+        </div>
+    </form>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Подтверждённых проживаний</div>
+        <div class="kpi-value">{{ summary.bookings_count }}</div>
+    </div>
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Суммарная выручка</div>
+        <div class="kpi-value">{{ "%.2f"|format(summary.total_revenue|float) }} ₽</div>
+    </div>
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Продано номеро-ночей</div>
+        <div class="kpi-value">{{ summary.total_nights }}</div>
+    </div>
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Средний чек</div>
+        <div class="kpi-value">{{ "%.2f"|format(summary.avg_check|float) }} ₽</div>
+    </div>
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Загруженность фонда</div>
+        <div class="kpi-value">{{ summary.occupancy_rate }} %</div>
+    </div>
+    <div class="kpi-box">
+        <div style="font-size: 13px; color: var(--muted);">Отменённых броней</div>
+        <div class="kpi-value">{{ summary.cancelled_count }} ({{ summary.cancellation_rate }}%)</div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px;">
+    <div class="card">
+        <h3>Диаграмма 1: Выручка по категориям номеров (₽)</h3>
+        {% if summary.by_category %}
+            {% set max_cat_rev = summary.by_category | map(attribute='revenue') | map('float') | max %}
+            {% for row in summary.by_category %}
+                {% set pct = ((row.revenue|float) / max_cat_rev * 100) if max_cat_rev > 0 else 0 %}
+                <div style="margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px;">
+                        <strong>{{ row.category }}</strong>
+                        <span>{{ "%.2f"|format(row.revenue|float) }} ₽ ({{ row.count }} бр., {{ row.nights }} ноч.)</span>
+                    </div>
+                    <div style="background: #e5e7eb; border-radius: 6px; height: 18px; overflow: hidden;">
+                        <div style="background: #1e40af; width: {{ pct }}%; height: 100%;"></div>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">Нет данных за выбранный период.</div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h3>Диаграмма 2: Динамика выручки по датам заезда</h3>
+        {% if summary.daily_trend %}
+            {% set max_day_rev = summary.daily_trend | map(attribute='revenue') | map('float') | max %}
+            <div style="display: flex; align-items: flex-end; gap: 8px; height: 210px; padding-top: 24px; overflow-x: auto; border-bottom: 1px solid #d1d5db;">
+                {% for d in summary.daily_trend %}
+                    {% set h_pct = ((d.revenue|float) / max_day_rev * 100) if max_day_rev > 0 else 5 %}
+                    <div style="flex: 1; min-width: 48px; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end;">
+                        <span style="font-size: 11px; color: var(--muted); margin-bottom: 4px;">{{ d.revenue|int }}</span>
+                        <div style="width: 100%; max-width: 36px; height: {{ h_pct }}%; background: #15803d; border-radius: 4px 4px 0 0;" title="{{ d.day }}: {{ d.revenue }} ₽"></div>
+                        <span style="font-size: 10px; color: #374151; margin-top: 4px;">{{ d.day[5:] }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">Нет данных по дням за выбранный период.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <h3>Детализация по категориям номеров</h3>
+    {% if summary.by_category %}
+    <table>
+        <thead>
+            <tr>
+                <th>Категория</th>
+                <th>Количество броней</th>
+                <th>Номеро-ночей</th>
+                <th>Суммарная выручка</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in summary.by_category %}
+            <tr>
+                <td><strong>{{ row.category }}</strong></td>
+                <td>{{ row.count }}</td>
+                <td>{{ row.nights }}</td>
+                <td>{{ "%.2f"|format(row.revenue|float) }} ₽</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">За выбранный период подтверждённых проживаний нет.</div>
+    {% endif %}
+</div>
+{% endblock %}
